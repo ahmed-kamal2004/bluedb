@@ -8,6 +8,7 @@ use tracing::info;
 use crate::constants::FILE_UNIX_PAGE_SIZE;
 pub struct FileManager {}
 
+/// This implementation is really bad, we need to have file descriptors here NOTE TODO
 impl FileManager {
     /*File management methods */
 

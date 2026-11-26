@@ -1,12 +1,15 @@
+use crate::catalog::Catalog;
+use crate::constants::PAGE_SIZE;
+use crate::constants::TABLE_EXTENSION;
 use crate::ds::list::List;
 use crate::error::BlueDbError;
 use crate::error::BlueDbError::InternalError;
+use crate::file::FileManager;
 use crate::pool::flush::FlushList;
+use crate::pool::id::PageId;
 use crate::pool::pool_list::PoolList;
 use crate::pool::wrpr::FrameWrpr;
 use crate::pool::wrpr::ListType;
-use std::collections::HashMap;
-use std::fs::File;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicU32;
@@ -30,7 +33,7 @@ pub struct BufPl {
     pub free_list: Arc<List<PoolList>>,
 
     /// O(1) access/check for the frames in the buffer pool.
-    pub page_hash: Arc<Mutex<std::collections::HashMap<String, Arc<FrameWrpr>>>>,
+    pub page_hash: Arc<Mutex<std::collections::HashMap<PageId, Arc<FrameWrpr>>>>,
 }
 
 // parsing the frame will be the responsibility of the caller (operator), the pool will only manage the frame's memory and lifecycle
@@ -67,8 +70,8 @@ impl BufPl {
     ///
     /// Where the table_name is translated using the catalog to the file_path
     /// While the id that starts from 1 is transalated to the specific offset as OFFSET = PAGE_SIZE * PAGE_ID
-    pub fn get_page(&self, pg_id: &str) -> Result<Arc<FrameWrpr>, BlueDbError> {
-        let hsh_tbl = self
+    pub fn get_page(&self, pg_id: &PageId) -> Result<Arc<FrameWrpr>, BlueDbError> {
+        let mut hsh_tbl = self
             .page_hash
             .lock()
             .or_else(|_| Err(BlueDbError::InternalError))?; // blocking.
@@ -149,9 +152,75 @@ impl BufPl {
             // it needs to be loaded from the disk.
 
             // the buffer pool needs to have a hash table that contains the file-descriptors.
+
+            // First check if there is available place in memory
+            // Yes -> Then Get/Create the new page from the disk
+            // No -> Try to evict a page from the flush list, if flushed successfully, continue, if not, then return BlueDBError::UnAvailableMemoryError.
+
+            // Flushing Operation
+            // Go through the flush list, get the first page to be non-pinned, then write it to the file system and then return it back to the freelists., and then return to checking again.
+
+            // Upon, Yes
+            // There is a place in memory, then add it to the old_sublist.
+
+            // This Reactive flushing not proactive flushing
+
+            //- ---------------------------------------------------
+
+            loop {
+                // (1) Is there is available place in the freelists ?
+                let Ok(pg) = self.get_free_page() else {
+                    // do the eviction or flushing to free up memory
+                    todo!();
+                };
+
+                // load data from disk
+                let offset = (pg_id.index as usize) * PAGE_SIZE;
+
+                let page_data = FileManager::read_from_file(
+                    &format!("{}/{}{}", self.db_path, pg_id.tbl_nm, TABLE_EXTENSION).to_string(),
+                    offset as u64,
+                    PAGE_SIZE,
+                );
+
+                let page_data = match page_data {
+                    Ok(data) => data,
+                    Err(_) => return Err(BlueDbError::PageLookupError),
+                };
+
+                let mut guard = pg.frame.write().map_err(|_| BlueDbError::InternalError)?;
+                guard.data[..].copy_from_slice(&page_data);
+
+                drop(guard);
+
+                // add it to the page table
+                hsh_tbl.insert(pg_id.clone(), Arc::clone(&pg));
+
+                // add it to the old_sublist
+                self.old_sublist.push_back(Arc::clone(&pg));
+
+                // pin the page to indicate it is in use
+                pg.pin();
+
+                pg.update_frame_list_type(super::wrpr::FrameListType::Old);
+
+                return Ok(pg);
+            }
         }
 
         Err(InternalError)
+    }
+
+    fn get_free_page(&self) -> Result<Arc<FrameWrpr>, BlueDbError> {
+        if self.free_list.size() > 0 {
+            let pg = self.free_list.pop_front();
+            let Some(pg) = pg else {
+                return Err(BlueDbError::InternalError);
+            };
+            Ok(pg)
+        } else {
+            Err(BlueDbError::UnAvailableMemoryError)
+        }
     }
 
     /*
