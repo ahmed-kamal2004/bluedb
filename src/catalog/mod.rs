@@ -1,11 +1,10 @@
-pub mod structs;
+use super::protocol::schema::Rel;
 use super::storage::storage::StorageManager;
 use anyhow::Result;
 use std::{
     collections::HashMap,
     sync::{Arc, RwLock},
 };
-use structs::Rel;
 
 pub struct Catalog {
     pub rels: RwLock<HashMap<String, Rel>>,

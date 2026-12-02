@@ -26,10 +26,24 @@ impl Engine {
     pub fn new(config: Config) -> Result<Self> {
         let config = Arc::new(config);
         info!("Initializing Engine with config: {:?}", config);
-        // Initialize the storage manager
-        let storage_manager = Arc::new(StorageManager::new(config.main_db_path.clone()));
+
+        // Intialize the buffer pool
+        let buf_pl = Arc::new(BufPl::new(
+            config.main_db_path.clone(),
+            config.buffer_pool_size,
+        ));
         info!(
-            "[1/5] Storage Manager initialized with DB path: {}",
+            "[1/5] Buffer Pool initialized successfully with capacity: {}.",
+            config.buffer_pool_size
+        );
+
+        // Initialize the storage manager
+        let storage_manager = Arc::new(StorageManager::new(
+            config.main_db_path.clone(),
+            buf_pl.clone(),
+        ));
+        info!(
+            "[2/5] Storage Manager initialized with DB path: {}",
             config.main_db_path
         );
 
@@ -41,34 +55,23 @@ impl Engine {
                 return Err(anyhow::anyhow!("Failed to load catalog: {:?}", e));
             }
         }
-
         let catalog = Arc::new(catalog);
         info!(
-            "[2/5] Catalog loaded successfully with {} relations.",
+            "[3/5] Catalog loaded successfully with {} relations.",
             catalog.rels.read().unwrap().len()
         );
 
         // Initialize the executor
         let executor = Executor::new(storage_manager.clone(), catalog.clone());
         let executor = Arc::new(executor);
-        info!("[3/5] Executor initialized successfully.");
-        info!("[4/5] Control Manager initialized successfully.");
-
-        // Intialize the buffer pool
-        let buf_pl = Arc::new(BufPl::new(
-            config.main_db_path.clone(),
-            config.buffer_pool_size,
-        ));
-        info!(
-            "[5/5] Buffer Pool initialized successfully with capacity: {}.",
-            config.buffer_pool_size
-        );
+        info!("[4/5] Executor initialized successfully.");
 
         let control_mngr = Arc::new(ControlManager::new(format!(
             "{}/{}",
             config.main_db_path,
             crate::constants::CONTROL_FILE_NAME
         ))?);
+        info!("[5/5] Control Manager initialized successfully.");
 
         Ok(Engine {
             config,

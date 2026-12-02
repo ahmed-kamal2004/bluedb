@@ -1,8 +1,11 @@
 use super::super::constants::CATALOG_FILE_NAME;
 use super::super::file::FileManager;
-use crate::catalog::structs::Rel;
+use crate::{
+    pool::pool::BufPl,
+    protocol::schema::{Rel, Value},
+};
 use anyhow::Result;
-use tracing_subscriber::fmt::format;
+use std::sync::Arc;
 
 macro_rules! init_check {
     ($self:expr, $catalog_fl_pth:expr) => {
@@ -23,12 +26,13 @@ macro_rules! init_check {
 }
 
 pub struct StorageManager {
-    db_pth: String,
+    pub db_pth: String,
+    pub buf_pool: Arc<BufPl>,
 }
 
 impl StorageManager {
-    pub fn new(db_pth: String) -> Self {
-        StorageManager { db_pth }
+    pub fn new(db_pth: String, buf_pool: Arc<BufPl>) -> Self {
+        StorageManager { db_pth, buf_pool }
     }
 
     pub fn get_db_path(&self) -> &str {

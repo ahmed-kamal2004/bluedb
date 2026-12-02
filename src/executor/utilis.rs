@@ -1,6 +1,6 @@
 use crate::{
-    catalog::structs::{Rel, RelTp::Table},
     constants,
+    protocol::schema::{Rel, RelTp::Table},
 };
 
 pub fn map_crt_tbl_strct_to_rel(crt_tbl_strct: &sqlparser::ast::CreateTable) -> Rel {
@@ -10,15 +10,15 @@ pub fn map_crt_tbl_strct_to_rel(crt_tbl_strct: &sqlparser::ast::CreateTable) -> 
         cols: crt_tbl_strct
             .columns
             .iter()
-            .map(|col| crate::catalog::structs::Col {
+            .map(|col| crate::protocol::schema::Col {
                 nm: col.name.to_string(),
                 dtp: match &col.data_type {
-                    sqlparser::ast::DataType::Int(_) => crate::catalog::structs::Dtp::Integer,
-                    sqlparser::ast::DataType::Float(_) => crate::catalog::structs::Dtp::Float,
-                    sqlparser::ast::DataType::Varchar(_) => crate::catalog::structs::Dtp::String,
-                    sqlparser::ast::DataType::Boolean => crate::catalog::structs::Dtp::Boolean,
-                    sqlparser::ast::DataType::Date => crate::catalog::structs::Dtp::Date,
-                    _ => unimplemented!("Data type not supported yet"),
+                    sqlparser::ast::DataType::Int(_) => crate::protocol::schema::Dtp::Integer,
+                    sqlparser::ast::DataType::Float(_) => crate::protocol::schema::Dtp::Float,
+                    sqlparser::ast::DataType::Varchar(_) => crate::protocol::schema::Dtp::String,
+                    sqlparser::ast::DataType::Boolean => crate::protocol::schema::Dtp::Boolean,
+                    sqlparser::ast::DataType::Date => crate::protocol::schema::Dtp::Date,
+                    _ => unimplemented!("Data type not supported"),
                 },
             })
             .collect(),

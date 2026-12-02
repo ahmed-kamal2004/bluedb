@@ -34,3 +34,8 @@ pub enum Dtp {
     Boolean,
     Date,
 }
+
+pub struct Value {
+    pub val: String,
+    pub dtp: Dtp,
+}

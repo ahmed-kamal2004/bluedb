@@ -13,7 +13,7 @@ pub mod initializer;
 pub mod lock;
 pub mod page;
 pub mod pool;
+pub mod protocol;
 pub mod result;
-pub mod scanners;
 pub mod storage;
 pub mod txn;

@@ -4,3 +4,7 @@ pub enum BlueDbError {
     InternalError,
     PageLookupError,
 }
+
+pub enum OperatorError {
+    ExecutionError,
+}
